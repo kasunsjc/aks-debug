@@ -1,6 +1,7 @@
 FROM dhi.io/debian-base:trixie-dev
 
 RUN apt-get update \
+    && apt-get upgrade -y --no-install-recommends \
     && apt-get install -y --no-install-recommends \
         ca-certificates \
         curl \
