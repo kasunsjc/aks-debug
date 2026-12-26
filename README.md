@@ -42,9 +42,12 @@ Commits to open or update a release pull request. Merging that pull request
 creates a GitHub release and publishes the image to Docker Hub with semantic
 version tags (`1.2.3`, `1.2`, `1`) and `latest`.
 
-Pull requests targeting `main` build the image and scan it with Trivy. Release
-images are also scanned before Docker Hub login or publishing. Both scans fail
-on HIGH or CRITICAL vulnerabilities.
+Pull requests targeting `main` build the image with SBOM and provenance
+attestations and scan it with Docker Scout. Release images are scanned before
+publishing. Scout uses the Docker Hardened Image VEX advisories through the
+provenance chain, avoiding Trivy false positives for vulnerabilities Docker has
+assessed as not affecting its base image. Both scans fail on remaining HIGH or
+CRITICAL vulnerabilities.
 
 To enable publishing:
 

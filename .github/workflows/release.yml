@@ -44,8 +44,15 @@ jobs:
           username: ${{ secrets.DHI_USERNAME }}
           password: ${{ secrets.DHI_TOKEN }}
 
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+      - name: Set up Docker with containerd image store
+        uses: docker/setup-docker-action@v5
+        with:
+          daemon-config: |
+            {
+              "features": {
+                "containerd-snapshotter": true
+              }
+            }
 
       - name: Generate Docker image tags
         id: metadata
@@ -59,26 +66,29 @@ jobs:
             type=raw,value=latest
 
       - name: Build image
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7.4.0
         with:
           context: .
           load: true
+          provenance: mode=max
+          sbom: true
           tags: ${{ steps.metadata.outputs.tags }}
           labels: ${{ steps.metadata.outputs.labels }}
-
-      - name: Scan image for vulnerabilities
-        uses: aquasecurity/trivy-action@0.35.0
-        with:
-          image-ref: ${{ secrets.DOCKERHUB_USERNAME }}/aks-debug:${{ steps.metadata.outputs.version }}
-          format: table
-          severity: HIGH,CRITICAL
-          exit-code: "1"
 
       - name: Log in to Docker Hub
         uses: docker/login-action@v3
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Scan image for vulnerabilities with Docker Scout
+        uses: docker/scout-action@v1.26.0
+        with:
+          command: cves
+          image: ${{ secrets.DOCKERHUB_USERNAME }}/aks-debug:${{ steps.metadata.outputs.version }}
+          only-severities: critical,high
+          exit-code: true
+          write-comment: false
 
       - name: Publish image tags
         env:
