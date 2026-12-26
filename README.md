@@ -1,1 +1,56 @@
-# aks-debug
+# AKS debug image
+
+A Debian-based container image with tools for troubleshooting Azure Kubernetes
+Service (AKS) networking and processes from inside the cluster.
+
+The image includes DNS tools (`dig`, `nslookup`), networking tools (`ip`,
+`ping`, `nc`, `curl`, `wget`, `traceroute`, `mtr`, `socat`, `tcpdump` and
+`netstat`), and general-purpose tools (`openssl`, `jq`, `ps`, `lsof`, `strace`
+and `vi`). Run `kubectl` from your workstation; it is not included in the
+image.
+
+## Build and publish
+
+Requirements: Docker, an accessible container registry, and `kubectl` configured
+for your AKS cluster. Replace the example registry and tag with your own:
+
+```sh
+export IMAGE=myregistry.azurecr.io/aks-debug:1.0
+docker build -t "$IMAGE" .
+docker run --rm -it "$IMAGE"
+docker push "$IMAGE"
+```
+
+Sign in to your registry before pushing (for Azure Container Registry, use
+`az acr login --name myregistry`). Ensure AKS is authorized to pull the image,
+or configure an appropriate Kubernetes image pull secret.
+
+## Troubleshoot from a pod
+
+Start a temporary pod in the namespace whose network access you want to test:
+
+```sh
+kubectl run aks-debug --namespace default --rm -it --restart=Never \
+  --image="$IMAGE" -- bash
+```
+
+Inside the pod, for example:
+
+```sh
+dig kubernetes.default.svc.cluster.local
+ip addr
+nc -vz kubernetes.default.svc.cluster.local 443
+curl -v https://example.com/
+```
+
+Exit the shell to remove the pod. If the command is interrupted and the pod
+remains, delete it with `kubectl delete pod aks-debug -n default`.
+
+The pod uses its own network namespace, service account, labels, and network
+policy rules; its results may differ from an application's. Use the same
+namespace and appropriate labels or configuration when reproducing an issue.
+The image runs as root to support diagnostics; cluster admission policies may
+block it. Packet capture and other operations may require additional Linux
+capabilities or elevated privileges. Grant these only when necessary and
+permitted, and remove the debug pod afterwards. Avoid putting credentials or
+sensitive packet captures in the image or repository.

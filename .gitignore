@@ -1,0 +1,8 @@
+.env
+.env.*
+*.log
+*.pcap
+*.pcapng
+.DS_Store
+.idea/
+.vscode/
