@@ -1,7 +1,8 @@
 # AKS debug image
 
-A Debian-based container image with tools for troubleshooting Azure Kubernetes
-Service (AKS) networking and processes from inside the cluster.
+A Debian-based container image built on Docker Hardened Images (DHI), with
+tools for troubleshooting Azure Kubernetes Service (AKS) networking and
+processes from inside the cluster.
 
 The image includes DNS tools (`dig`, `nslookup`), networking tools (`ip`,
 `ping`, `nc`, `curl`, `wget`, `traceroute`, `mtr`, `socat`, `tcpdump` and
@@ -11,15 +12,23 @@ image.
 
 ## Build and publish
 
-Requirements: Docker, an accessible container registry, and `kubectl` configured
-for your AKS cluster. Replace the example registry and tag with your own:
+Requirements: Docker, Docker Hardened Images registry access, an accessible
+container registry, and `kubectl` configured for your AKS cluster. Authenticate
+to DHI before building:
 
 ```sh
+docker login dhi.io
 export IMAGE=myregistry.azurecr.io/aks-debug:1.0
 docker build -t "$IMAGE" .
 docker run --rm -it "$IMAGE"
 docker push "$IMAGE"
 ```
+
+The image uses the Debian 13 `trixie-dev` DHI variant because it includes Bash
+and APT for installing the troubleshooting tools. This variant runs as root,
+which is required during package installation and enables the diagnostics
+provided by this image. The final image includes the installed tools, not just
+the DHI base.
 
 Sign in to your registry before pushing (for Azure Container Registry, use
 `az acr login --name myregistry`). Ensure AKS is authorized to pull the image,
@@ -40,18 +49,25 @@ on HIGH or CRITICAL vulnerabilities.
 To enable publishing:
 
 1. Create the `aks-debug` repository under your Docker Hub account.
-2. Add repository Actions secrets named `DOCKERHUB_USERNAME` and
-   `DOCKERHUB_TOKEN`. Use a Docker Hub access token for the latter.
-3. In **Settings → Actions → General**, allow GitHub Actions to create pull
+2. Add repository Actions secrets named `DHI_USERNAME` and `DHI_TOKEN` for
+   authenticating to `dhi.io`. Use your Docker ID and a personal access token,
+   or your Docker organization namespace and an organization access token with
+   read access to public repositories.
+3. Add repository Actions secrets named `DOCKERHUB_USERNAME` and
+   `DOCKERHUB_TOKEN` for publishing. Use a Docker Hub access token for the
+   latter.
+4. In **Settings → Actions → General**, allow GitHub Actions to create pull
    requests and grant read/write permissions to the workflow.
-4. Use Conventional Commit messages: `feat:` creates a minor release, `fix:`
+5. Use Conventional Commit messages: `feat:` creates a minor release, `fix:`
    creates a patch release, and a breaking change (for example, `feat!:` or a
    `BREAKING CHANGE:` footer) creates a major release. Other commit types do
    not trigger a release.
 
 The release manifest starts at `0.1.0`; Release Please proposes the next version
 based on eligible commits. No Docker Hub credentials are needed to create the
-GitHub release itself.
+GitHub release itself. Forked pull requests do not receive repository secrets,
+so their image validation requires a separately configured DHI mirror or
+trusted validation workflow.
 
 ## Troubleshoot from a pod
 

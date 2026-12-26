@@ -1,4 +1,4 @@
-FROM debian:bookworm-slim
+FROM dhi.io/debian-base:trixie-dev
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
