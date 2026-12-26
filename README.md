@@ -86,3 +86,9 @@ read and write permissions for Contents, Issues, and Pull requests. Release
 Please uses this token to create release pull requests, so those pull requests
 trigger the image build and vulnerability scan. The default `GITHUB_TOKEN`
 does not trigger that validation workflow.
+
+For image publishing, configure the repository Actions secret
+`DOCKERHUB_USERNAME` with the Docker Hub login username whose personal namespace
+contains the `aks-debug` image repository. Configure `DOCKERHUB_TOKEN` with that
+account's Docker Hub access token, with push access to the repository. The
+workflow uses the same username for login and the image namespace.
