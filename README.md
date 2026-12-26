@@ -25,6 +25,30 @@ Sign in to your registry before pushing (for Azure Container Registry, use
 `az acr login --name myregistry`). Ensure AKS is authorized to pull the image,
 or configure an appropriate Kubernetes image pull secret.
 
+## Automated releases
+
+The GitHub Actions release workflow runs on pushes to `main`. It uses
+[Release Please](https://github.com/googleapis/release-please) and Conventional
+Commits to open or update a release pull request. Merging that pull request
+creates a GitHub release and publishes the image to Docker Hub with semantic
+version tags (`1.2.3`, `1.2`, `1`) and `latest`.
+
+To enable publishing:
+
+1. Create the `aks-debug` repository under your Docker Hub account.
+2. Add repository Actions secrets named `DOCKERHUB_USERNAME` and
+   `DOCKERHUB_TOKEN`. Use a Docker Hub access token for the latter.
+3. In **Settings → Actions → General**, allow GitHub Actions to create pull
+   requests and grant read/write permissions to the workflow.
+4. Use Conventional Commit messages: `feat:` creates a minor release, `fix:`
+   creates a patch release, and a breaking change (for example, `feat!:` or a
+   `BREAKING CHANGE:` footer) creates a major release. Other commit types do
+   not trigger a release.
+
+The release manifest starts at `0.1.0`; Release Please proposes the next version
+based on eligible commits. No Docker Hub credentials are needed to create the
+GitHub release itself.
+
 ## Troubleshoot from a pod
 
 Start a temporary pod in the namespace whose network access you want to test:
