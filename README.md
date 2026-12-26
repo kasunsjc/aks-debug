@@ -1,6 +1,8 @@
 # AKS debug image
 
-<img src="img/Kubernetes%20Container%20Discovery%20Badge.png" alt="Kubernetes Container Discovery badge" width="180">
+<p align="center">
+  <img src="img/Kubernetes%20Container%20Discovery%20Badge.png" alt="Kubernetes Container Discovery badge" width="360">
+</p>
 
 Troubleshoot Azure Kubernetes Service (AKS) from inside the cluster without
 installing tools in an application container. Start a temporary pod to check
