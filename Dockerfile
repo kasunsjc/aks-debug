@@ -1,26 +1,26 @@
-FROM dhi.io/debian-base:trixie-dev
+FROM alpine:3.24
 
-RUN apt-get update \
-    && apt-get upgrade -y --no-install-recommends \
-    && apt-get install -y --no-install-recommends \
+RUN apk upgrade --no-cache \
+    && apk add --no-cache \
+        bash \
+        bind-tools \
         ca-certificates \
         curl \
-        dnsutils \
         iproute2 \
         iputils-ping \
         jq \
         lsof \
-        mtr-tiny \
+        mtr \
         net-tools \
         netcat-openbsd \
         openssl \
-        procps \
+        procps-ng \
         socat \
         strace \
         tcpdump \
         traceroute \
-        vim-tiny \
+        vim \
         wget \
-    && rm -rf /var/lib/apt/lists/*
+    && ln -sf vim /usr/bin/vi
 
 CMD ["/bin/bash"]
