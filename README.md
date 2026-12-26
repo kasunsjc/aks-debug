@@ -1,95 +1,77 @@
 # AKS debug image
 
-An Alpine Linux-based container image with tools for troubleshooting Azure
-Kubernetes Service (AKS) networking and processes from inside the cluster.
+<img src="img/Kubernetes%20Container%20Discovery%20Badge.png" alt="Kubernetes Container Discovery badge" width="180">
 
-The image includes DNS tools (`dig`, `nslookup`), networking tools (`ip`,
-`ping`, `nc`, `curl`, `wget`, `traceroute`, `mtr`, `socat`, `tcpdump` and
-`netstat`), and general-purpose tools (`openssl`, `jq`, `ps`, `lsof`, `strace`
-and `vi`). Run `kubectl` from your workstation; it is not included in the
-image.
+Troubleshoot Azure Kubernetes Service (AKS) from inside the cluster without
+installing tools in an application container. Start a temporary pod to check
+whether a problem is DNS, network connectivity, TLS, or the application
+response.
 
-## Build and publish
+## Start a debug pod
 
-Requirements: Docker, an accessible container registry, and `kubectl`
-configured for your AKS cluster.
-
-```sh
-export IMAGE=myregistry.azurecr.io/aks-debug:1.0
-docker build --pull -t "$IMAGE" .
-docker run --rm -it "$IMAGE"
-docker push "$IMAGE"
-```
-
-The image uses Alpine Linux 3.24 and applies available base package updates
-before installing Bash and the troubleshooting tools. Alpine uses musl rather
-than glibc, so externally supplied diagnostic binaries must be compatible with
-musl or statically linked. The image runs as root to support diagnostics.
-
-Sign in to your registry before pushing (for Azure Container Registry, use
-`az acr login --name myregistry`). Ensure AKS is authorized to pull the image,
-or configure an appropriate Kubernetes image pull secret.
-
-## Automated releases
-
-The GitHub Actions release workflow runs on pushes to `main`. It uses
-[Release Please](https://github.com/googleapis/release-please) and Conventional
-Commits to open or update a release pull request. Merging that pull request
-creates a GitHub release and publishes the image to Docker Hub with semantic
-version tags (`1.2.3`, `1.2`, `1`) and `latest`.
-
-Pull requests targeting `main` build the image and scan it with Trivy. Release
-images are also scanned before Docker Hub login or publishing. Both scans fail
-on HIGH or CRITICAL vulnerabilities. To run the same severity gate locally:
+From your workstation, use `kubectl` with your AKS context. Replace `default`
+with the namespace you want to test and `IMAGE` with an `aks-debug` image
+reference your cluster can pull.
 
 ```sh
-trivy image --severity HIGH,CRITICAL --exit-code 1 "$IMAGE"
-```
-
-To enable publishing:
-
-1. Create the `aks-debug` repository under your Docker Hub account.
-2. Add repository Actions secrets named `DOCKERHUB_USERNAME` and
-   `DOCKERHUB_TOKEN` for publishing. Use a Docker Hub access token for the
-   latter.
-3. In **Settings → Actions → General**, allow GitHub Actions to create pull
-   requests and grant read/write permissions to the workflow.
-4. Use Conventional Commit messages: `feat:` creates a minor release, `fix:`
-   creates a patch release, and a breaking change (for example, `feat!:` or a
-   `BREAKING CHANGE:` footer) creates a major release. Other commit types do
-   not trigger a release.
-
-The release manifest starts at `0.1.0`; Release Please proposes the next version
-based on eligible commits. Docker Hub credentials are only required to publish
-the image. Pull request image validation uses a public base image and does not
-require repository secrets.
-
-## Troubleshoot from a pod
-
-Start a temporary pod in the namespace whose network access you want to test:
-
-```sh
-kubectl run aks-debug --namespace default --rm -it --restart=Never \
+IMAGE='<dockerhub-user>/aks-debug:<tag>'
+NAMESPACE=default
+kubectl run aks-debug -n "$NAMESPACE" --rm -it --restart=Never \
   --image="$IMAGE" -- bash
 ```
 
-Inside the pod, for example:
+Exit Bash to remove the pod. If the session is interrupted and the pod
+remains, run `kubectl delete pod aks-debug -n "$NAMESPACE"` from your
+workstation.
+
+## What's included
+
+| What you're checking | Tools | How they help |
+| --- | --- | --- |
+| DNS resolution | `dig`, `nslookup` | Check whether a Service or external hostname resolves and inspect the DNS reply. |
+| Interfaces, routes, and sockets | `ip`, `ss`, `netstat` | Inspect pod addresses, routes, listening ports, and connections. |
+| Reachability and network path | `ping`, `nc`, `traceroute`, `mtr` | Check ICMP or a specific TCP port, and investigate hops or packet loss where the network allows it. |
+| HTTP and TLS | `curl`, `wget`, `openssl` | Check HTTP responses, retrieve content, and inspect TLS handshakes and certificates. |
+| Packet-level diagnostics | `tcpdump`, `socat` | Capture traffic or test a socket with a controlled connection or relay. |
+| Processes and open files | `ps`, `lsof`, `strace` | Inspect visible processes, see what they have open, and trace system calls when permitted. |
+| Shell, JSON, and editing | `bash`, `jq`, `vi` | Run interactive checks, filter JSON responses, and edit temporary files. |
+
+## Common checks
+
+Run these inside the debug pod. Use a Service you can access; the examples
+assume the default Kubernetes DNS domain, `cluster.local`.
 
 ```sh
+# Can this pod resolve a Kubernetes Service?
 dig kubernetes.default.svc.cluster.local
+
+# Can it open a TCP connection to that Service?
+nc -vz -w 5 kubernetes.default.svc.cluster.local 443
+
+# Which interfaces, routes, and listening sockets does the pod actually have?
 ip addr
-nc -vz kubernetes.default.svc.cluster.local 443
-curl -v https://example.com/
+ip route
+ss -lnt
 ```
 
-Exit the shell to remove the pod. If the command is interrupted and the pod
-remains, delete it with `kubectl delete pod aks-debug -n default`.
+For an HTTPS endpoint, replace `example.com` with your hostname. A successful
+TCP connection does not prove that TLS verification or the HTTP request works:
 
-The pod uses its own network namespace, service account, labels, and network
-policy rules; its results may differ from an application's. Use the same
-namespace and appropriate labels or configuration when reproducing an issue.
-The image runs as root to support diagnostics; cluster admission policies may
-block it. Packet capture and other operations may require additional Linux
-capabilities or elevated privileges. Grant these only when necessary and
-permitted, and remove the debug pod afterwards. Avoid putting credentials or
-sensitive packet captures in the image or repository.
+```sh
+HTTPS_HOST=example.com
+curl -v --max-time 10 "https://$HTTPS_HOST/"
+openssl s_client -connect "$HTTPS_HOST:443" -servername "$HTTPS_HOST" \
+  -verify_hostname "$HTTPS_HOST" -verify_return_error </dev/null
+```
+
+## Know what the pod can see
+
+This is a separate pod: it does not see the application pod's processes or
+traffic. Its labels, service account, and network policies can also differ
+from the workload's, even in the same namespace. If a check passes here but
+fails in the workload, compare those settings before ruling out a network
+issue.
+
+The image runs as root, so restricted namespaces may block it. Packet capture
+and process tracing can require additional permissions; use only those
+approved for your cluster. Do not commit packet captures or credentials.
