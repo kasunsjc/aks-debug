@@ -77,3 +77,12 @@ issue.
 The image runs as root, so restricted namespaces may block it. Packet capture
 and process tracing can require additional permissions; use only those
 approved for your cluster. Do not commit packet captures or credentials.
+
+## Release automation
+
+Configure the repository Actions secret `RELEASE_PLEASE_TOKEN` with a
+fine-grained personal access token that can access this repository and has
+read and write permissions for Contents, Issues, and Pull requests. Release
+Please uses this token to create release pull requests, so those pull requests
+trigger the image build and vulnerability scan. The default `GITHUB_TOKEN`
+does not trigger that validation workflow.
