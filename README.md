@@ -33,6 +33,10 @@ Commits to open or update a release pull request. Merging that pull request
 creates a GitHub release and publishes the image to Docker Hub with semantic
 version tags (`1.2.3`, `1.2`, `1`) and `latest`.
 
+Pull requests targeting `main` build the image and scan it with Trivy. Release
+images are also scanned before Docker Hub login or publishing. Both scans fail
+on HIGH or CRITICAL vulnerabilities.
+
 To enable publishing:
 
 1. Create the `aks-debug` repository under your Docker Hub account.
