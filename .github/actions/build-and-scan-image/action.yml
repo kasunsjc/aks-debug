@@ -1,0 +1,78 @@
+name: Build and scan AKS debug image
+description: Build, smoke-test, and scan the amd64 and arm64 variants without publishing
+inputs:
+  tags:
+    description: Image tags, one per line
+    required: true
+  labels:
+    description: Optional image labels, one per line
+    required: false
+
+runs:
+  using: composite
+  steps:
+    - name: Set up Docker with the multi-platform image store
+      uses: docker/setup-docker-action@v5
+      with:
+        daemon-config: '{"features":{"containerd-snapshotter":true}}'
+
+    - name: Set up QEMU
+      uses: docker/setup-qemu-action@v3
+      with:
+        platforms: arm64
+
+    - name: Build and load both platforms
+      uses: docker/build-push-action@v6
+      with:
+        context: .
+        platforms: linux/amd64,linux/arm64
+        pull: true
+        load: true
+        tags: ${{ inputs.tags }}
+        labels: ${{ inputs.labels }}
+
+    - name: Smoke-test and export each platform for Trivy
+      id: smoke
+      env:
+        IMAGE_TAGS: ${{ inputs.tags }}
+      shell: bash
+      run: |
+        image_ref=${IMAGE_TAGS%%$'\n'*}
+        for arch in amd64 arm64; do
+          case "$arch" in
+            amd64) machine=x86_64 ;;
+            arm64) machine=aarch64 ;;
+          esac
+          echo "Smoke-testing linux/$arch"
+          docker run --rm --pull=never --network=none --platform "linux/$arch" "$image_ref" \
+            bash -euc '
+              actual=$(uname -m)
+              if [[ "$actual" != "$1" ]]; then
+                echo "Expected architecture $1, got $actual" >&2
+                exit 1
+              fi
+              dig -v
+              curl --version
+              ip -V
+              jq --version
+            ' -- "$machine"
+          docker image save --platform "linux/$arch" \
+            --output "$RUNNER_TEMP/aks-debug-$arch.tar" "$image_ref"
+        done
+
+    - name: Scan linux/amd64 for vulnerabilities
+      uses: aquasecurity/trivy-action@0.35.0
+      with:
+        input: ${{ runner.temp }}/aks-debug-amd64.tar
+        format: table
+        severity: HIGH,CRITICAL
+        exit-code: "1"
+
+    - name: Scan linux/arm64 for vulnerabilities
+      if: ${{ !cancelled() && steps.smoke.outcome == 'success' }}
+      uses: aquasecurity/trivy-action@0.35.0
+      with:
+        input: ${{ runner.temp }}/aks-debug-arm64.tar
+        format: table
+        severity: HIGH,CRITICAL
+        exit-code: "1"

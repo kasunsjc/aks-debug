@@ -40,9 +40,6 @@ jobs:
         with:
           ref: ${{ needs.release.outputs.tag_name }}
 
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
-
       - name: Generate Docker image tags
         id: metadata
         uses: docker/metadata-action@v5
@@ -54,22 +51,11 @@ jobs:
             type=semver,pattern={{major}},value=${{ needs.release.outputs.tag_name }}
             type=raw,value=latest
 
-      - name: Build image
-        uses: docker/build-push-action@v6
+      - name: Build and scan both platforms
+        uses: ./.github/actions/build-and-scan-image
         with:
-          context: .
-          pull: true
-          load: true
           tags: ${{ steps.metadata.outputs.tags }}
           labels: ${{ steps.metadata.outputs.labels }}
-
-      - name: Scan image for vulnerabilities
-        uses: aquasecurity/trivy-action@0.35.0
-        with:
-          image-ref: ${{ secrets.DOCKERHUB_USERNAME }}/aks-debug:${{ steps.metadata.outputs.version }}
-          format: table
-          severity: HIGH,CRITICAL
-          exit-code: "1"
 
       - name: Log in to Docker Hub
         uses: docker/login-action@v3
@@ -77,7 +63,7 @@ jobs:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
-      - name: Publish image tags
+      - name: Publish and verify image tags
         env:
           IMAGE_TAGS: ${{ steps.metadata.outputs.tags }}
         shell: bash
@@ -86,5 +72,12 @@ jobs:
           while IFS= read -r tag; do
             if [[ -n "$tag" ]]; then
               docker push "$tag"
+              platforms=$(docker buildx imagetools inspect --raw "$tag" |
+                jq -r '[.manifests[] | select(.platform.os != "unknown") | "\(.platform.os)/\(.platform.architecture)"] | sort | join(", ")')
+              echo "$tag: $platforms"
+              if [[ "$platforms" != "linux/amd64, linux/arm64" ]]; then
+                echo "Expected both linux/amd64 and linux/arm64 in the image index for $tag" >&2
+                exit 1
+              fi
             fi
           done <<< "$IMAGE_TAGS"
