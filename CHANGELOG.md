@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.0](https://github.com/kasunsjc/aks-debug/compare/v0.1.1...v0.2.0) (2026-12-28)
+
+
+### Features
+
+* publish amd64 and arm64 AKS debug images ([5f91711](https://github.com/kasunsjc/aks-debug/commit/5f9171142b163568e7c6a70df9a566823da211c6))
+
 ## [0.1.1](https://github.com/kasunsjc/aks-debug/compare/v0.1.0...v0.1.1) (2026-12-26)
 
 
