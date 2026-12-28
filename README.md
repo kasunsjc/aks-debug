@@ -11,8 +11,10 @@ response.
 
 ## Start a debug pod
 
-Release tags support `linux/amd64` and `linux/arm64`. Both variants use the
-same image reference; Kubernetes pulls the variant that matches the node.
+Releases after `0.1.1` support `linux/amd64` and `linux/arm64`. Both variants
+use the same image reference; Kubernetes pulls the variant that matches the
+node. Full-version tags through `0.1.1` are `linux/amd64`-only. Floating tags
+gain ARM64 support when the next release is published.
 
 From your workstation, use `kubectl` with your AKS context. Replace `default`
 with the namespace you want to test and `IMAGE` with an `aks-debug` image
@@ -97,7 +99,7 @@ account's Docker Hub access token, with push access to the repository. The
 workflow uses the same username for login and the image namespace.
 
 Pull requests and releases build and smoke-test both architectures. A HIGH
-or CRITICAL Trivy finding on either variant blocks publishing. Each release
-publishes a multi-platform image index under its full-version, minor, major,
-and `latest` tags, and verifies both platforms on every tag with
+or CRITICAL Trivy finding on either variant blocks publishing. Each new
+release publishes a multi-platform image index under its full-version, minor,
+major, and `latest` tags, and verifies both platforms on every tag with
 `docker buildx imagetools inspect`.
