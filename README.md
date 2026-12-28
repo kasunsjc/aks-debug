@@ -13,8 +13,9 @@ response.
 
 Releases after `0.1.1` support `linux/amd64` and `linux/arm64`. Both variants
 use the same image reference; Kubernetes pulls the variant that matches the
-node. Full-version tags through `0.1.1` are `linux/amd64`-only. Floating tags
-gain ARM64 support when the next release is published.
+node. Full-version tags through `0.1.1` are `linux/amd64`-only. Only floating
+tags updated by a release after `0.1.1` gain ARM64 support; older floating
+tags can remain `linux/amd64`-only.
 
 From your workstation, use `kubectl` with your AKS context. Replace `default`
 with the namespace you want to test and `IMAGE` with an `aks-debug` image
